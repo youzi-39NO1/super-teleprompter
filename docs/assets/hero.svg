@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="460" viewBox="0 0 1280 460" role="img" aria-labelledby="title desc">
+  <title id="title">SuperPrompter · 超级提词器</title>
+  <desc id="desc">macOS 原生专业悬浮提词器。录屏隐身、眼位基准线、双视图多色标重点与声控滚动。</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#0B1526"/>
+      <stop offset="1" stop-color="#102E37"/>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#43D9C0" stop-opacity=".2"/>
+      <stop offset=".5" stop-color="#72F3D1"/>
+      <stop offset="1" stop-color="#43D9C0" stop-opacity=".2"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#29CFA8" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#29CFA8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fadeTop" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#0C1724" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#0C1724" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fadeBottom" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#0C1724" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0C1724" stop-opacity=".95"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#91C9C3" stroke-opacity=".06"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="460" rx="24" fill="url(#bg)"/>
+  <rect width="1280" height="460" rx="24" fill="url(#grid)"/>
+  <ellipse cx="965" cy="230" rx="340" ry="270" fill="url(#glow)"/>
+
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB',sans-serif">
+    <!-- Left hero typography -->
+    <rect x="64" y="56" width="296" height="30" rx="15" fill="#153D40" stroke="#2E6B65"/>
+    <circle cx="82" cy="71" r="4" fill="#72F3D1"/>
+    <text x="96" y="76" fill="#A4F4DF" font-size="12" font-weight="600" letter-spacing="1.2">NATIVE macOS · SWIFT &amp; APPKIT</text>
+
+    <text x="62" y="162" fill="#F1F8FA" font-size="60" font-weight="750" letter-spacing="-1.8">SuperPrompter</text>
+    <text x="66" y="216" fill="#7CE8D1" font-size="34" font-weight="600" letter-spacing="6">超级提词器</text>
+    <text x="66" y="278" fill="#D9E7EB" font-size="22">自然直视镜头，录屏全程隐身。</text>
+    <text x="66" y="314" fill="#90AAB5" font-size="15.5">OBS 窗口排除 · 眼位基准线 · 多色标重点 · Word &amp; MD · 声控滚动</text>
+
+    <g fill="#B6CDD4" font-size="13" font-weight="500">
+      <rect x="66" y="362" width="112" height="32" rx="8" fill="#FFFFFF" fill-opacity=".055"/>
+      <text x="86" y="383">录屏零穿帮</text>
+      <rect x="190" y="362" width="114" height="32" rx="8" fill="#FFFFFF" fill-opacity=".055"/>
+      <text x="208" y="383">Word &amp; MD</text>
+      <rect x="316" y="362" width="114" height="32" rx="8" fill="#FFFFFF" fill-opacity=".055"/>
+      <text x="334" y="383">120Hz 顺滑</text>
+    </g>
+
+    <!-- Right floating prompter mockup under webcam lens -->
+    <!-- Webcam notch indicator -->
+    <rect x="886" y="42" width="140" height="22" rx="11" fill="#0A131E" stroke="#2A545E"/>
+    <circle cx="956" cy="53" r="5" fill="#183F47" stroke="#5BD8BD" stroke-width="1.4"/>
+    <circle cx="956" cy="53" r="2" fill="#72F3D1"/>
+    <path d="M956 68V84" stroke="#5BD8BD" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="3 3"/>
+
+    <!-- Floating Teleprompter Panel -->
+    <rect x="688" y="88" width="536" height="284" rx="16" fill="#0C1724" stroke="#367C79" stroke-width="1.5"/>
+
+    <!-- Top HUD Bar -->
+    <rect x="689" y="89" width="534" height="36" rx="15" fill="#102130"/>
+    <line x1="689" y1="125" x2="1223" y2="125" stroke="#234853"/>
+    <circle cx="708" cy="107" r="5" fill="#FF5F56" fill-opacity=".85"/>
+    <g fill="#7FA6B0" font-size="11" font-weight="600">
+      <rect x="726" y="97" width="52" height="20" rx="6" fill="#193A43"/>
+      <text x="735" y="111" fill="#7CE8D1">贴合镜头</text>
+      <rect x="786" y="97" width="44" height="20" rx="6" fill="#18323D"/>
+      <text x="796" y="111">镜像</text>
+      <rect x="920" y="97" width="68" height="20" rx="10" fill="#184746" stroke="#3BB8A4"/>
+      <text x="937" y="111" fill="#A6FAEA">▶ 滚动中</text>
+      <text x="1102" y="111" fill="#99B9C2">54 pt/s</text>
+      <text x="1164" y="111" fill="#7CE8D1">01:12</text>
+    </g>
+
+    <!-- Past faded text line -->
+    <text x="734" y="158" fill="#9EB8C2" fill-opacity=".42" font-size="17" font-weight="500">▎ 开场白  【微笑看镜头，放慢语速】</text>
+
+    <!-- Eye-line reading focus band -->
+    <rect x="689" y="176" width="534" height="62" fill="#20C997" fill-opacity=".14"/>
+    <line x1="689" y1="176" x2="1223" y2="176" stroke="url(#accentLine)" stroke-width="1"/>
+    <line x1="689" y1="238" x2="1223" y2="238" stroke="url(#accentLine)" stroke-width="1"/>
+    <!-- Left & Right reading chevrons -->
+    <polygon points="695,199 706,207 695,215" fill="#4AE3C5"/>
+    <polygon points="1217,199 1206,207 1217,215" fill="#4AE3C5"/>
+
+    <!-- Active eye-line sentence with multi-color & highlight -->
+    <text x="734" y="214" fill="#F2FAFC" font-size="21" font-weight="600">大家好，欢迎体验</text>
+    <text x="908" y="214" fill="#FF6B6B" font-size="21" font-weight="700">超级提词器</text>
+    <rect x="1020" y="191" width="96" height="31" rx="6" fill="#FFD43B" fill-opacity=".34"/>
+    <text x="1026" y="214" fill="#FFE680" font-size="21" font-weight="700">多色高亮</text>
+    <text x="1120" y="214" fill="#F2FAFC" font-size="21" font-weight="600">。</text>
+
+    <!-- Upcoming text lines -->
+    <text x="734" y="274" fill="#DCECEF" fill-opacity=".82" font-size="18.5" font-weight="500">支持导入 Word 与 Markdown，</text>
+    <text x="996" y="274" fill="#4DABF7" font-size="18.5" font-weight="650">保留重点颜色</text>
+    <text x="734" y="312" fill="#B5CED6" fill-opacity=".42" font-size="17.5" font-weight="500">开口说话自动滚动，停顿思考自然缓停…</text>
+
+    <!-- Bottom Progress Bar with chapter ticks -->
+    <rect x="710" y="348" width="492" height="5" rx="2.5" fill="#FFFFFF" fill-opacity=".14"/>
+    <rect x="710" y="348" width="218" height="5" rx="2.5" fill="#43D9C0"/>
+    <rect x="820" y="345" width="2.5" height="11" rx="1" fill="#FFFFFF" fill-opacity=".75"/>
+    <rect x="1030" y="345" width="2.5" height="11" rx="1" fill="#FFFFFF" fill-opacity=".65"/>
+    <circle cx="928" cy="350.5" r="5" fill="#FFFFFF"/>
+
+    <!-- OBS Screen Capture Excluded Pill -->
+    <rect x="794" y="388" width="324" height="32" rx="16" fill="#13333C" stroke="#367C79" stroke-dasharray="4 3"/>
+    <circle cx="814" cy="404" r="4" fill="#4AE3C5"/>
+    <text x="827" y="409" fill="#9FEFD9" font-size="12.5" font-weight="600">OBS / 屏幕录制采集已排除 · 仅演讲者本机可见</text>
+  </g>
+</svg>

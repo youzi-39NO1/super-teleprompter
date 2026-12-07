@@ -18,7 +18,9 @@ struct EditorView: View {
     @State private var showSidebar = true
     @State private var showInspector = true
     @State private var inspectorTab: InspectorTab = .display
+    @State private var editorMode: ScriptEditorMode = .wysiwyg
     @State private var isDropTargeted = false
+    @StateObject private var editorController = ScriptEditorController()
 
     private let accent = Color(red: 0.04, green: 0.56, blue: 0.50)
 
@@ -298,56 +300,123 @@ struct EditorView: View {
                 }
             }
 
-            // Quick Formatting & Cue Bar
-            HStack(spacing: 6) {
-                quickInsertButton("章节", symbol: "number", help: "插入章节标记 (# 标题)") {
-                    model.appendSnippet("# 新章节\n")
-                }
-                quickInsertButton("提示", symbol: "sparkles", help: "插入非口播动作或停顿提示") {
-                    model.appendSnippet("【停顿一秒，微笑看镜头】\n")
-                }
-                quickInsertButton("重点", symbol: "bold", help: "插入高亮强调文本") {
-                    model.appendSnippet("**重点关键词**")
-                }
-                quickInsertButton("分隔线", symbol: "minus", help: "插入视觉分隔线") {
-                    model.appendSnippet("---\n")
+            // Quick Formatting, Color Highlight & Editor Mode Bar
+            VStack(spacing: 7) {
+                HStack(spacing: 6) {
+                    quickInsertButton("章节", symbol: "number", help: "在光标处插入章节标记 (# 标题)") {
+                        editorController.insertChapter()
+                    }
+                    quickInsertButton("提示", symbol: "sparkles", help: "插入或包裹非口播动作提示 【...】") {
+                        editorController.insertStageCue()
+                    }
+                    quickInsertButton("重点", symbol: "bold", help: "插入或包裹高亮强调 **...**") {
+                        editorController.wrapEmphasis()
+                    }
+                    quickInsertButton("分隔线", symbol: "minus", help: "插入视觉分隔线 ---") {
+                        editorController.insertDivider()
+                    }
+
+                    Spacer()
+
+                    Picker("编辑视图", selection: $editorMode) {
+                        ForEach(ScriptEditorMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .frame(width: 152)
+                    .help("在所见即所得与标准 Markdown 源码之间随时切换")
+
+                    Button {
+                        model.cleanWhitespace()
+                    } label: {
+                        Label("整理空行", systemImage: "text.alignleft")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(!model.hasScript)
+                    .help("清理多余空行与行尾空格")
                 }
 
-                Spacer()
-
-                Button {
-                    model.cleanWhitespace()
-                } label: {
-                    Label("整理空行", systemImage: "text.alignleft")
+                // Multi-Color Text & Highlight Swatch Strip
+                HStack(spacing: 8) {
+                    Text("标色")
                         .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    HStack(spacing: 6) {
+                        ForEach(ScriptColorPreset.all) { preset in
+                            colorSwatchButton(preset)
+                        }
+                    }
+
+                    Divider()
+                        .frame(height: 14)
+
+                    Button {
+                        editorController.toggleHighlight()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "highlighter")
+                                .font(.system(size: 11))
+                            Text("高亮")
+                                .font(.caption)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .tint(.yellow)
+                    .help("为选中文字添加或取消荧光高亮 (<mark>)")
+
+                    Button {
+                        editorController.clearColor()
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "eraser")
+                                .font(.system(size: 11))
+                            Text("清除颜色")
+                                .font(.caption)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("清除选中文字的颜色与高亮标记")
+
+                    Spacer()
+
+                    Text(editorMode == .wysiwyg ? "底层自动保存为标准 Markdown 颜色标签" : "直接编辑 <span style=\"color:...\"> / <mark> / ==高亮==")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(!model.hasScript)
-                .help("清理多余空行与行尾空格")
             }
 
-            // Text Editor Surface (Supports Drag & Drop)
+            // Dual-Mode WYSIWYG / Markdown Source Editor Surface
             ZStack(alignment: .topLeading) {
-                TextEditor(text: Binding(
-                    get: { model.currentContent },
-                    set: { model.currentContent = $0 }
-                ))
-                .font(.system(size: 16.5))
-                .lineSpacing(6)
-                .scrollContentBackground(.hidden)
+                ScriptRichTextEditor(
+                    markdown: Binding(
+                        get: { model.currentContent },
+                        set: { model.currentContent = $0 }
+                    ),
+                    scriptID: model.selectedScriptID,
+                    mode: editorMode,
+                    controller: editorController
+                )
                 .accessibilityLabel("稿件正文")
 
                 if model.currentContent.isEmpty {
-                    Text("在这里输入、粘贴稿件，或直接拖入 Word (.docx / .doc)、Markdown (.md)、.txt / .rtf 文件…\n\n小提示：使用 # 标题 划分章节，用【停顿】标出非口播提示，用 **关键词** 高亮重音。")
+                    Text("在这里输入、粘贴稿件，或直接拖入 Word (.docx / .doc)、Markdown (.md)、.txt / .rtf 文件…\n\n小提示：选中任意文字点击上方圆点即可直接标色；底层自动保留标准 Markdown 颜色标签，提词窗同步变色。")
                         .font(.system(size: 15.5))
                         .foregroundStyle(.tertiary)
-                        .padding(.leading, 5)
-                        .padding(.top, 7)
+                        .padding(.leading, 9)
+                        .padding(.top, 6)
                         .allowsHitTesting(false)
                 }
             }
-            .padding(12)
+            .padding(10)
             .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 9))
             .overlay(
                 RoundedRectangle(cornerRadius: 9)
@@ -387,6 +456,24 @@ struct EditorView: View {
         .buttonStyle(.bordered)
         .controlSize(.small)
         .help(help)
+    }
+
+    private func colorSwatchButton(_ preset: ScriptColorPreset) -> some View {
+        let swatchColor = Color(nsColor: ScriptColorCodec.nsColor(fromHex: preset.hex) ?? .systemRed)
+        return Button {
+            editorController.applyTextColor(hex: preset.hex)
+        } label: {
+            Circle()
+                .fill(swatchColor)
+                .frame(width: 17, height: 17)
+                .overlay(
+                    Circle()
+                        .strokeBorder(Color.primary.opacity(0.22), lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .help("\(preset.name)（\(preset.hint)）")
+        .accessibilityLabel("标注为\(preset.name)")
     }
 
     private func metricBadge(icon: String, text: String) -> some View {
@@ -522,8 +609,8 @@ struct EditorView: View {
 
             Toggle(isOn: $model.settings.parseMarkup) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("解析提词标记")
-                    Text("# 章节 · 【提示】 · **重点**")
+                    Text("解析提词与颜色标记")
+                    Text("# 章节 · 【提示】 · **重点** · 颜色/高亮")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }

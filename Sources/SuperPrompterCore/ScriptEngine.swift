@@ -60,8 +60,11 @@ public struct ScriptMetrics: Equatable, Sendable {
                 continue
             }
 
+            let tagStrippedTrimmed = ScriptColorCodec.stripColorTags(from: trimmed)
+                .trimmingCharacters(in: .whitespaces)
+
             // Detect chapter cue lines (# / ## / ### / ####)
-            if headingMatch(for: trimmed) != nil {
+            if headingMatch(for: tagStrippedTrimmed) != nil {
                 cues += 1
                 if parseMarkup {
                     inLatinWord = false
@@ -69,7 +72,7 @@ public struct ScriptMetrics: Equatable, Sendable {
                 }
             }
 
-            if parseMarkup && isDividerLine(trimmed) {
+            if parseMarkup && isDividerLine(tagStrippedTrimmed) {
                 inLatinWord = false
                 continue
             }
@@ -108,7 +111,7 @@ public struct ScriptMetrics: Equatable, Sendable {
             latinWords: latinWords,
             effectiveWords: cjk + latinWords,
             nonWhitespaceCharacters: nonWhitespace,
-            totalCharacters: text.count,
+            totalCharacters: ScriptColorCodec.stripColorTags(from: text).count,
             paragraphCount: paragraphs,
             cueCount: cues
         )
@@ -152,7 +155,8 @@ public struct ScriptMetrics: Equatable, Sendable {
     private static let stageCueRegex = try! NSRegularExpression(pattern: "【[^】]+】|\\[[^\\]]+\\](?!\\()")
 
     private static func stripNonSpokenMarkdown(_ line: String) -> String {
-        var result = line
+        // Strip HTML color / highlight tags first so tag attribute names never inflate word count
+        var result = ScriptColorCodec.stripColorTags(from: line)
 
         // Remove Markdown image syntax ![alt](url)
         result = imageRegex.stringByReplacingMatches(
@@ -219,12 +223,12 @@ public struct RenderedScript {
 
 public enum ScriptParser {
     /// Matches (in priority order):
-    /// 1: Markdown image ![alt](url) -> skipped in prompter
-    /// 2: Markdown link [label](url) -> renders label cleanly
-    /// 3: **bold** -> emphasis style
-    /// 4: __bold__ -> emphasis style
-    /// 5: `inline code` -> clean text without backticks
-    /// 6: 【stage cue】 or standalone [stage cue] (not followed by '(') -> cue style
+    /// 0 (no capture): Markdown image ![alt](url) -> omitted
+    /// 1: Markdown link [label](url) -> renders label cleanly
+    /// 2: **bold** -> emphasis style
+    /// 3: __bold__ -> emphasis style
+    /// 4: `inline code` -> clean text without backticks
+    /// 5: 【stage cue】 or standalone [stage cue] (not followed by '(') -> cue style
     private static let inlineRegex: NSRegularExpression = {
         try! NSRegularExpression(
             pattern: "!\\[[^\\]]*\\]\\([^)]+\\)|\\[([^\\]]+)\\]\\([^)]+\\)|\\*\\*(.+?)\\*\\*|__(.+?)__|`([^`]+)`|(【[^】]+】|\\[[^\\]]+\\](?!\\())"
@@ -262,10 +266,30 @@ public enum ScriptParser {
                 output.append(NSAttributedString(string: "\n", attributes: baseAttributes))
             }
 
-            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
             let location = output.length
 
-            if let heading = ScriptMetrics.headingMatch(for: trimmed) {
+            if !settings.parseMarkup {
+                let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+                if let heading = ScriptMetrics.headingMatch(for: ScriptColorCodec.stripColorTags(from: trimmed)) {
+                    cues.append(ScriptCue(
+                        id: cues.count,
+                        title: heading.title,
+                        level: heading.level,
+                        characterLocation: location,
+                        sourceLine: index
+                    ))
+                }
+                output.append(NSAttributedString(string: rawLine, attributes: baseAttributes))
+                continue
+            }
+
+            // Stage 1: Strip color/highlight tags into an intermediate attributed string
+            // preserving exact per-character color/highlight metadata even across nested Markdown (**...**).
+            let staged = makeStagedLine(from: rawLine)
+            let stagedPlain = staged.string
+            let trimmedPlain = stagedPlain.trimmingCharacters(in: .whitespaces)
+
+            if let heading = ScriptMetrics.headingMatch(for: trimmedPlain) {
                 let cue = ScriptCue(
                     id: cues.count,
                     title: heading.title,
@@ -275,32 +299,35 @@ public enum ScriptParser {
                 )
                 cues.append(cue)
 
-                if settings.parseMarkup {
-                    let headingScale: CGFloat
-                    switch heading.level {
-                    case 1: headingScale = 1.12
-                    case 2: headingScale = 1.04
-                    default: headingScale = 0.96
-                    }
-                    let headingParagraph = NSMutableParagraphStyle()
-                    headingParagraph.lineSpacing = lineSpacing * 0.85
-                    headingParagraph.paragraphSpacingBefore = index == 0 ? 0 : fontSize * 0.35
-                    headingParagraph.paragraphSpacing = fontSize * 0.28
-                    headingParagraph.lineBreakMode = .byWordWrapping
-                    headingParagraph.alignment = settings.alignment.nsAlignment
-
-                    let badge = heading.level == 1 ? "▎ " : "· "
-                    let headingAttrs: [NSAttributedString.Key: Any] = [
-                        .font: NSFont.systemFont(ofSize: fontSize * headingScale, weight: .bold),
-                        .foregroundColor: theme.headingColor,
-                        .paragraphStyle: headingParagraph
-                    ]
-                    output.append(NSAttributedString(string: badge + heading.title, attributes: headingAttrs))
-                    continue
+                let headingScale: CGFloat
+                switch heading.level {
+                case 1: headingScale = 1.12
+                case 2: headingScale = 1.04
+                default: headingScale = 0.96
                 }
+                let headingParagraph = NSMutableParagraphStyle()
+                headingParagraph.lineSpacing = lineSpacing * 0.85
+                headingParagraph.paragraphSpacingBefore = index == 0 ? 0 : fontSize * 0.35
+                headingParagraph.paragraphSpacing = fontSize * 0.28
+                headingParagraph.lineBreakMode = .byWordWrapping
+                headingParagraph.alignment = settings.alignment.nsAlignment
+
+                let headingAttrs: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.systemFont(ofSize: fontSize * headingScale, weight: .bold),
+                    .foregroundColor: theme.headingColor,
+                    .paragraphStyle: headingParagraph
+                ]
+
+                let badge = heading.level == 1 ? "▎ " : "· "
+                output.append(NSAttributedString(string: badge, attributes: headingAttrs))
+
+                let prefixChars = headingPrefixLength(in: stagedPlain)
+                let titleRange = NSRange(location: prefixChars, length: max(0, (stagedPlain as NSString).length - prefixChars))
+                appendStyledSlice(from: staged, range: titleRange, defaultAttrs: headingAttrs, theme: theme, into: output)
+                continue
             }
 
-            if settings.parseMarkup && ScriptMetrics.isDividerLine(trimmed) {
+            if ScriptMetrics.isDividerLine(trimmedPlain) {
                 let dividerParagraph = NSMutableParagraphStyle()
                 dividerParagraph.alignment = .center
                 dividerParagraph.paragraphSpacing = paragraphSpacing
@@ -313,30 +340,39 @@ public enum ScriptParser {
                 continue
             }
 
-            if !settings.parseMarkup {
-                output.append(NSAttributedString(string: rawLine, attributes: baseAttributes))
-                continue
-            }
-
-            // Preprocess Markdown blockquotes (> text) and unordered bullets (- / * / +)
-            var processedLine = rawLine
+            // Preprocess blockquotes (> text) and unordered bullets (- / * / +) while preserving character colors
             var lineAttrs = baseAttributes
-            if trimmed.hasPrefix("> ") {
-                let content = String(trimmed.dropFirst(2))
-                processedLine = "“\(content)”"
+            let effectiveStaged: NSAttributedString
+            if trimmedPlain.hasPrefix("> ") {
                 lineAttrs[.foregroundColor] = theme.textColor.withAlphaComponent(0.86)
-            } else if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") || trimmed.hasPrefix("+ ") {
-                let content = String(trimmed.dropFirst(2))
-                processedLine = "• \(content)"
+                let dropCount = prefixOffset(in: stagedPlain, prefix: "> ")
+                let body = NSMutableAttributedString(string: "“")
+                body.append(staged.attributedSubstring(from: NSRange(location: dropCount, length: max(0, staged.length - dropCount))))
+                body.append(NSAttributedString(string: "”"))
+                effectiveStaged = body
+            } else if trimmedPlain.hasPrefix("- ") || trimmedPlain.hasPrefix("* ") || trimmedPlain.hasPrefix("+ ") {
+                let marker = trimmedPlain.hasPrefix("- ") ? "- " : (trimmedPlain.hasPrefix("* ") ? "* " : "+ ")
+                let dropCount = prefixOffset(in: stagedPlain, prefix: marker)
+                let body = NSMutableAttributedString(string: "• ")
+                body.append(staged.attributedSubstring(from: NSRange(location: dropCount, length: max(0, staged.length - dropCount))))
+                effectiveStaged = body
+            } else {
+                effectiveStaged = staged
             }
 
-            // Parse inline Markdown links, images, **emphasis**, `code`, and 【cue】 / [cue]
-            let nsLine = processedLine as NSString
-            let fullRange = NSRange(location: 0, length: nsLine.length)
-            let matches = inlineRegex.matches(in: processedLine, range: fullRange)
+            // Stage 2: Parse inline Markdown while carrying forward explicit per-character colors & highlights
+            let plain = effectiveStaged.string
+            let nsLine = plain as NSString
+            let matches = inlineRegex.matches(in: plain, range: NSRange(location: 0, length: nsLine.length))
 
             if matches.isEmpty {
-                output.append(NSAttributedString(string: processedLine, attributes: lineAttrs))
+                appendStyledSlice(
+                    from: effectiveStaged,
+                    range: NSRange(location: 0, length: nsLine.length),
+                    defaultAttrs: lineAttrs,
+                    theme: theme,
+                    into: output
+                )
                 continue
             }
 
@@ -344,46 +380,112 @@ public enum ScriptParser {
             for match in matches {
                 if match.range.location > cursor {
                     let plainRange = NSRange(location: cursor, length: match.range.location - cursor)
-                    let plainText = nsLine.substring(with: plainRange)
-                    output.append(NSAttributedString(string: plainText, attributes: lineAttrs))
+                    appendStyledSlice(from: effectiveStaged, range: plainRange, defaultAttrs: lineAttrs, theme: theme, into: output)
                 }
 
                 if match.range(at: 1).location != NSNotFound {
                     // Markdown link [label](url) -> spoken label only
-                    let label = nsLine.substring(with: match.range(at: 1))
-                    output.append(NSAttributedString(string: label, attributes: lineAttrs))
+                    appendStyledSlice(from: effectiveStaged, range: match.range(at: 1), defaultAttrs: lineAttrs, theme: theme, into: output)
                 } else if match.range(at: 2).location != NSNotFound || match.range(at: 3).location != NSNotFound {
                     // **emphasis** or __emphasis__
                     let groupRange = match.range(at: 2).location != NSNotFound ? match.range(at: 2) : match.range(at: 3)
-                    let emphasized = nsLine.substring(with: groupRange)
                     var attrs = lineAttrs
                     attrs[.font] = boldFont
                     attrs[.foregroundColor] = theme.emphasisColor
-                    output.append(NSAttributedString(string: emphasized, attributes: attrs))
+                    appendStyledSlice(from: effectiveStaged, range: groupRange, defaultAttrs: attrs, theme: theme, into: output)
                 } else if match.range(at: 4).location != NSNotFound {
-                    // `inline code` -> strip backticks
-                    let codeText = nsLine.substring(with: match.range(at: 4))
-                    output.append(NSAttributedString(string: codeText, attributes: lineAttrs))
+                    // `inline code`
+                    appendStyledSlice(from: effectiveStaged, range: match.range(at: 4), defaultAttrs: lineAttrs, theme: theme, into: output)
                 } else if match.range(at: 5).location != NSNotFound {
                     // 【stage cue】 or standalone [stage cue]
-                    let fullToken = nsLine.substring(with: match.range(at: 5))
                     var attrs = lineAttrs
                     attrs[.font] = cueFont
                     attrs[.foregroundColor] = theme.cueColor
-                    output.append(NSAttributedString(string: fullToken, attributes: attrs))
+                    appendStyledSlice(from: effectiveStaged, range: match.range(at: 5), defaultAttrs: attrs, theme: theme, into: output)
                 }
-                // Otherwise match was an image ![alt](url): intentionally omitted from teleprompter reading view
+                // Otherwise match was an image ![alt](url): intentionally omitted from teleprompter
 
                 cursor = match.range.location + match.range.length
             }
 
             if cursor < nsLine.length {
-                let tail = nsLine.substring(from: cursor)
-                output.append(NSAttributedString(string: tail, attributes: lineAttrs))
+                let tailRange = NSRange(location: cursor, length: nsLine.length - cursor)
+                appendStyledSlice(from: effectiveStaged, range: tailRange, defaultAttrs: lineAttrs, theme: theme, into: output)
             }
         }
 
         return RenderedScript(attributedString: output, cues: cues)
+    }
+
+    private static func makeStagedLine(from rawLine: String) -> NSAttributedString {
+        let runs = ScriptColorCodec.parseStyledRuns(from: rawLine)
+        let staged = NSMutableAttributedString()
+        for run in runs {
+            var attrs: [NSAttributedString.Key: Any] = [:]
+            if let fg = run.foregroundHex {
+                attrs[.prompterColorHex] = fg
+            }
+            if let bg = run.backgroundHex {
+                attrs[.prompterHighlightHex] = bg
+            }
+            staged.append(NSAttributedString(string: run.text, attributes: attrs))
+        }
+        return staged
+    }
+
+    private static func appendStyledSlice(
+        from staged: NSAttributedString,
+        range: NSRange,
+        defaultAttrs: [NSAttributedString.Key: Any],
+        theme: PrompterTheme,
+        into output: NSMutableAttributedString
+    ) {
+        guard range.length > 0, range.location + range.length <= staged.length else { return }
+        let ns = staged.string as NSString
+        staged.enumerateAttributes(in: range) { runAttrs, subRange, _ in
+            var merged = defaultAttrs
+            if let fgHex = runAttrs[.prompterColorHex] as? String {
+                merged[.foregroundColor] = ScriptColorCodec.adaptedForegroundColor(
+                    hex: fgHex,
+                    onDarkBackground: theme.isDark
+                )
+            }
+            if let bgHex = runAttrs[.prompterHighlightHex] as? String {
+                merged[.backgroundColor] = ScriptColorCodec.adaptedHighlightColor(
+                    hex: bgHex,
+                    onDarkBackground: theme.isDark
+                )
+            }
+            let text = ns.substring(with: subRange)
+            output.append(NSAttributedString(string: text, attributes: merged))
+        }
+    }
+
+    private static func headingPrefixLength(in line: String) -> Int {
+        let ns = line as NSString
+        var idx = 0
+        while idx < ns.length {
+            let ch = ns.character(at: idx)
+            if ch == 32 || ch == 9 { idx += 1 } else { break }
+        }
+        while idx < ns.length && ns.character(at: idx) == 35 { // '#'
+            idx += 1
+        }
+        while idx < ns.length {
+            let ch = ns.character(at: idx)
+            if ch == 32 || ch == 9 { idx += 1 } else { break }
+        }
+        return idx
+    }
+
+    private static func prefixOffset(in line: String, prefix: String) -> Int {
+        let ns = line as NSString
+        var idx = 0
+        while idx < ns.length {
+            let ch = ns.character(at: idx)
+            if ch == 32 || ch == 9 { idx += 1 } else { break }
+        }
+        return min(ns.length, idx + (prefix as NSString).length)
     }
 }
 

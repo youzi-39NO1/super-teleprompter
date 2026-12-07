@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="title desc">
+  <title id="title">写稿、标色、上镜，一条链路完成</title>
+  <desc id="desc">Word 与 Markdown 稿件导入多稿件库，在所见即所得与 MD 源码双视图中标色排版，由悬浮提词窗帧同步滚动，并对 OBS 与录屏软件保持窗口隐身。</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#0D1827"/>
+      <stop offset="1" stop-color="#122B32"/>
+    </linearGradient>
+    <linearGradient id="ln">
+      <stop stop-color="#2E6E77"/>
+      <stop offset="1" stop-color="#68DFC0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="340" rx="20" fill="url(#bg)"/>
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB',sans-serif">
+    <text x="40" y="47" fill="#E8F5F7" font-size="22" font-weight="650">写稿、标色、上镜，一条链路完成</text>
+    <text x="40" y="73" fill="#94B0BD" font-size="13">架构示意 · 底层统一保存标准 Markdown 标签，窗口层通过 NSWindow.sharingType 与录屏画面隔离</text>
+
+    <!-- Connector paths -->
+    <g fill="none" stroke="url(#ln)" stroke-width="2">
+      <path d="M235 133H285V194H340M235 194H340M235 255H285V194"/>
+      <path d="M550 194H625"/>
+      <path d="M845 194H895V152H948M895 194V237H948"/>
+    </g>
+
+    <!-- Column 1: Inputs -->
+    <g fill="#18333F" stroke="#355965">
+      <rect x="48" y="110" width="187" height="46" rx="10"/>
+      <rect x="48" y="171" width="187" height="46" rx="10"/>
+      <rect x="48" y="232" width="187" height="46" rx="10"/>
+    </g>
+
+    <!-- Column 2: Dual-Mode Editor -->
+    <rect x="340" y="130" width="210" height="128" rx="14" fill="#18333F" stroke="#3E7480"/>
+
+    <!-- Column 3: Prompter Engine -->
+    <rect x="625" y="124" width="220" height="140" rx="14" fill="#184139" stroke="#4AAE94"/>
+
+    <!-- Column 4: Isolated Outputs -->
+    <rect x="948" y="122" width="206" height="60" rx="10" fill="#183E46" stroke="#4AAE94"/>
+    <rect x="948" y="206" width="206" height="60" rx="10" fill="#162936" stroke="#3D6070" stroke-dasharray="5 3"/>
+
+    <!-- Labels -->
+    <g fill="#E4F4F4" font-size="15.5" font-weight="600" text-anchor="middle">
+      <text x="141" y="139">Word (.docx / .doc)</text>
+      <text x="141" y="200">Markdown (.md)</text>
+      <text x="141" y="261">本地多稿件库 / RTF</text>
+
+      <text x="445" y="164">双视图编辑器</text>
+      <text x="735" y="160">悬浮提词引擎</text>
+
+      <text x="1051" y="148">演讲者屏幕可见</text>
+      <text x="1051" y="232">OBS / 录屏自动隐身</text>
+    </g>
+
+    <g fill="#91B4BE" font-size="12" text-anchor="middle">
+      <text x="141" y="305">自动保留 Word 颜色、高亮与标题</text>
+
+      <text x="445" y="190" fill="#B5ECDD">所见即所得 ⇄ MD 源码</text>
+      <text x="445" y="212">6 色标重点 · 荧光高亮</text>
+      <text x="445" y="234">实时口播字数与双时长</text>
+
+      <text x="735" y="186" fill="#B5ECDD">CADisplayLink 60/120Hz</text>
+      <text x="735" y="208">眼位基准线 · 边缘渐隐 · 倒计时</text>
+      <text x="735" y="230">声控滚动 · 镜像翻转 · 鼠标穿透</text>
+      <text x="735" y="249" fill="#8EBBAF" font-size="11">非激活置顶面板，不抢占焦点</text>
+
+      <text x="1051" y="169" fill="#9FEFD9">贴合顶部摄像头 · 零扫视</text>
+      <text x="1051" y="253">sharingType = .none</text>
+    </g>
+  </g>
+</svg>

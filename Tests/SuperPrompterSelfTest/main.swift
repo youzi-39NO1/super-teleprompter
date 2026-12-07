@@ -294,5 +294,119 @@ runCase("wordAndMarkdownFileImport") {
     expect(importedGB.content.contains("各位朋友晚上好"), "GB18030 Chinese text should decode cleanly")
 }
 
+// 10. Markdown color & highlight parsing, serialization round-trip, metrics exclusion, and prompter rendering
+runCase("markdownColorAndHighlightRoundTripAndRendering") {
+    let md = """
+    # <span style="color:#FF5A5F">开场重点</span>
+    这是 <span style="color: red">红色提醒</span> 和 <font color="#20C997">绿色微笑</font>，以及 <mark>默认荧光高亮</mark> 和 ==双等号高亮==。
+    还有 **<span style="color:#339AF0">加粗蓝字</span>** 与 <span style="color:rgb(255, 146, 43); background-color:#FFD43B">橙字底色</span>。
+    """
+
+    // 1) Metrics must NOT count HTML tag attributes (span, style, color, font, mark) as English words
+    let metrics = ScriptMetrics.analyze(md, parseMarkup: true)
+    expect(metrics.cueCount == 1, "Expected 1 cue even with colored heading, got \(metrics.cueCount)")
+    expect(metrics.latinWords == 0, "HTML color tags must not inflate Latin word count, got \(metrics.latinWords)")
+
+    // 2) Prompter rendering strips raw tags and applies real colors & highlights
+    let settings = PrompterSettings()
+    let rendered = ScriptParser.render(text: md, settings: settings)
+    let plain = rendered.attributedString.string as NSString
+    expect(rendered.cues.count == 1 && rendered.cues[0].title == "开场重点", "Cue title should strip HTML tags")
+    expect(!rendered.attributedString.string.contains("<span"), "Prompter must not show raw <span> tags")
+    expect(!rendered.attributedString.string.contains("<font"), "Prompter must not show raw <font> tags")
+    expect(!rendered.attributedString.string.contains("<mark"), "Prompter must not show raw <mark> tags")
+    expect(!rendered.attributedString.string.contains("=="), "Prompter must not show raw == markers")
+
+    let redLoc = plain.range(of: "红色提醒").location
+    expect(redLoc != NSNotFound, "Red text should appear in rendered output")
+    let redColor = rendered.attributedString.attribute(.foregroundColor, at: redLoc, effectiveRange: nil) as? NSColor
+    expect(redColor != nil && redColor != settings.theme.textColor, "Red text should get custom foreground color")
+
+    let markLoc = plain.range(of: "默认荧光高亮").location
+    expect(markLoc != NSNotFound, "Marked text should appear in rendered output")
+    let markBG = rendered.attributedString.attribute(.backgroundColor, at: markLoc, effectiveRange: nil) as? NSColor
+    expect(markBG != nil, "<mark> text should have backgroundColor highlight")
+
+    let eqLoc = plain.range(of: "双等号高亮").location
+    expect(eqLoc != NSNotFound, "==highlight== text should appear in rendered output")
+    let eqBG = rendered.attributedString.attribute(.backgroundColor, at: eqLoc, effectiveRange: nil) as? NSColor
+    expect(eqBG != nil, "==highlight== text should have backgroundColor highlight")
+
+    let boldBlueLoc = plain.range(of: "加粗蓝字").location
+    expect(boldBlueLoc != NSNotFound, "Nested bold+colored text should appear")
+    let boldBlueFont = rendered.attributedString.attribute(.font, at: boldBlueLoc, effectiveRange: nil) as? NSFont
+    let boldBlueColor = rendered.attributedString.attribute(.foregroundColor, at: boldBlueLoc, effectiveRange: nil) as? NSColor
+    expect(boldBlueFont != nil && NSFontManager.shared.traits(of: boldBlueFont!).contains(.boldFontMask), "Nested **<span...>** should stay bold")
+    expect(boldBlueColor != nil && boldBlueColor != settings.theme.emphasisColor, "Explicit blue color inside **...** should override default emphasisColor")
+
+    // 3) WYSIWYG NSAttributedString -> Standard Markdown serialization round-trip across lines & headings
+    let runs = ScriptColorCodec.parseStyledRuns(from: "# 章节标题\n普通文字<span style=\"color:#FF5A5F\">红字\n第二行红字</span>与<mark>高亮</mark>")
+    let serialized = ScriptColorCodec.serializeRunsToMarkdown(runs)
+    expect(serialized.hasPrefix("# 章节标题\n"), "Heading prefix must stay clean")
+    expect(serialized.contains("<span style=\"color:#FF5A5F\">红字</span>\n<span style=\"color:#FF5A5F\">第二行红字</span>"), "Multi-line colored span should split cleanly per line: \(serialized)")
+    expect(serialized.contains("<mark>高亮</mark>"), "Default highlight should serialize as <mark>")
+}
+
+// 11. Word (.docx) import preserves Word headings, foreground colors & highlights while ignoring default black body text
+runCase("wordImportPreservesColorsHighlightsAndHeadings") {
+    let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let wordDir = tempDir.appendingPathComponent("word", isDirectory: true)
+    try FileManager.default.createDirectory(at: wordDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tempDir) }
+
+    // Create a standard OOXML .docx containing Heading1, default black text, red text, yellow highlight, and green shading
+    let documentXML = """
+    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+      <w:body>
+        <w:p>
+          <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+          <w:r><w:t>开场章节</w:t></w:r>
+        </w:p>
+        <w:p>
+          <w:r><w:rPr><w:color w:val="000000"/></w:rPr><w:t>默认黑字正文，</w:t></w:r>
+          <w:r><w:rPr><w:color w:val="E53935"/></w:rPr><w:t>重点</w:t></w:r>
+          <w:r><w:rPr><w:color w:val="E53935"/></w:rPr><w:t>红字</w:t></w:r>
+          <w:r><w:t>和</w:t></w:r>
+          <w:r><w:rPr><w:highlight w:val="yellow"/></w:rPr><w:t>荧光高亮</w:t></w:r>
+          <w:r><w:t>以及</w:t></w:r>
+          <w:r><w:rPr><w:shd w:fill="38D9A9"/></w:rPr><w:t>绿底标注</w:t></w:r>
+        </w:p>
+      </w:body>
+    </w:document>
+    """
+    try documentXML.write(to: wordDir.appendingPathComponent("document.xml"), atomically: true, encoding: .utf8)
+
+    let docxURL = tempDir.appendingPathComponent("彩色稿件.docx")
+    let zipProc = Process()
+    zipProc.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+    zipProc.currentDirectoryURL = tempDir
+    zipProc.arguments = ["-q", "-r", docxURL.path, "word"]
+    try zipProc.run()
+    zipProc.waitUntilExit()
+    expect(zipProc.terminationStatus == 0, "zip should package standard .docx fixture")
+
+    let imported = try MainActor.assumeIsolated {
+        try ScriptImporter.importScript(from: docxURL)
+    }
+    expect(imported.content.hasPrefix("# 开场章节\n"), "Word Heading1 should become # chapter: \(imported.content)")
+    expect(imported.content.contains("默认黑字正文"), "Black body text should be extracted")
+    expect(!imported.content.contains("#000000"), "Default black text must NOT emit color tags: \(imported.content)")
+    expect(imported.content.contains("<span style=\"color:#E53935\">重点红字</span>"), "Adjacent red Word runs should merge into one span: \(imported.content)")
+    expect(imported.content.contains("<mark>荧光高亮</mark>"), "Word yellow highlight should become <mark>: \(imported.content)")
+    expect(imported.content.contains("<span style=\"background-color:#38D9A9\">绿底标注</span>"), "Word custom shading highlight should be preserved: \(imported.content)")
+
+    // Also verify RTF background highlight extraction via AppKit
+    let rtfAttr = NSMutableAttributedString(string: "普通文字", attributes: [.foregroundColor: NSColor.black])
+    rtfAttr.append(NSAttributedString(string: "RTF高亮", attributes: [.backgroundColor: NSColor(srgbRed: 1.0, green: 0.83, blue: 0.23, alpha: 1.0)]))
+    let rtfURL = tempDir.appendingPathComponent("高亮.rtf")
+    let rtfData = try rtfAttr.data(from: NSRange(location: 0, length: rtfAttr.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+    try rtfData.write(to: rtfURL)
+    let importedRTF = try MainActor.assumeIsolated {
+        try ScriptImporter.importScript(from: rtfURL)
+    }
+    expect(importedRTF.content.contains("RTF高亮") && (importedRTF.content.contains("<mark>") || importedRTF.content.contains("background-color:")), "RTF highlight should be preserved: \(importedRTF.content)")
+}
+
 print("\nSummary: \(passed) assertions passed, \(failed) failed.")
 exit(failed == 0 ? 0 : 1)

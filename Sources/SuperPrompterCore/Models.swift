@@ -32,7 +32,7 @@ public struct ScriptItem: Identifiable, Codable, Equatable, Sendable {
     public var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { return trimmed }
-        if let firstLine = content
+        if let firstLine = ScriptColorCodec.stripColorTags(from: content)
             .split(whereSeparator: \.isNewline)
             .map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
             .first(where: { !$0.isEmpty })
@@ -46,7 +46,7 @@ public struct ScriptItem: Identifiable, Codable, Equatable, Sendable {
     }
 
     public var previewLine: String {
-        for rawLine in content.split(whereSeparator: \.isNewline) {
+        for rawLine in ScriptColorCodec.stripColorTags(from: content).split(whereSeparator: \.isNewline) {
             let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 return String(trimmed.prefix(60))
